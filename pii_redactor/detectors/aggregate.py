@@ -108,7 +108,9 @@ _STRICT_GAP_RE = re.compile(r"[ , ]{0,3}")
 # rule — glue word required, no digit run > 3, no newline, no
 # ownership/introducer veto — still stands, so the two-party split cases the
 # 18 was chosen against remain unmergeable (re-measured on gold + negative).
-_BRIDGE_CHARSET_RE = re.compile(r"[ .,ก-๎0-9]{1,40}")
+# Thai digits (๐-๙) sit outside ก-๎ and must be listed: "๔๘ ม.๕ ต.ตลาดไชยา"
+# left the moo number readable because its gap could not bridge.
+_BRIDGE_CHARSET_RE = re.compile(r"[ .,ก-๎๐-๙0-9]{1,40}")
 # "ซ." and "ถ." are the short forms of ซอย and ถนน. Without them
 # "304 ซ.สาทร 5 ถ.สาทรใต้" stayed three spans. They must not follow a Thai
 # letter, so the last letter of a word before a full stop is not a label.
