@@ -115,7 +115,7 @@ _BRIDGE_CHARSET_RE = re.compile(r"[ .,ก-๎๐-๙0-9]{1,40}")
 # "304 ซ.สาทร 5 ถ.สาทรใต้" stayed three spans. They must not follow a Thai
 # letter, so the last letter of a word before a full stop is not a label.
 _ADDRESS_GLUE_RE = re.compile(
-    r"ตำบล|อำเภอ|จังหวัด|แขวง|เขต|หมู่ที่|หมู่|ซอย|ถนน|ต\.|อ\.|จ\.|ม\."
+    r"ต(?:ำ| ?า)บล|อ(?:ำ| ?า)เภอ|จังหวัด|แขวง|เขต|หมู่ที่|หมู่|ซอย|ถนน|ต\.|อ\.|จ\.|ม\."
     r"|อาคาร|หมู่บ้าน|ตึก|ชั้น|ห้อง|คอนโด|ตรอก|แยก|นิคม"
     r"|(?<![ก-๎])[ซถ]\."
 )
