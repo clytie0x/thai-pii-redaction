@@ -1,27 +1,34 @@
-"""Evaluation arms: which recovery mechanisms are active during one run.
+"""Evaluation arms: which inbound recovery mechanisms are active during one run.
 
 P is source-projected recovery (``structured_views.recover_structured``).
-S is surface normalization (``surface_norm``), used by the format, NER and
-output-validation passes. The final leak guard has its own scan view and stays
-on in every arm.
+S is surface normalization: ``fp_detector._add_folded_digit_hits`` (zero-width
+marks, non-ASCII digits, spaces between digits, one-letter OCR repair of Thai
+IDs) and ``surface_norm.normalize_prose`` for the NER pass.
+
+The final leak guard calls ``detect_fp``/``detect_tb`` through its own module
+names, so the inbound switches below leave it unchanged. Only ``off_all`` also
+removes S from the guard, from the views P scans, and from restore validation.
 """
 
 from __future__ import annotations
 
 import unicodedata
 from contextlib import ExitStack, contextmanager
+from functools import wraps
 from unittest.mock import patch
 
 import pii_redactor.output_validator as output_validator
-from pii_redactor.detectors import aggregate, surface_norm
+from pii_redactor.detectors import aggregate, fp_detector, surface_norm
 
-# name -> (P on, S on, guard-unit admission on)
+# name -> switched-off parts: "P", "S" (inbound only), "S_all" (everywhere),
+# "G" (guard-unit rule of admit_recovery).
 ARMS = {
-    "off": (False, False, True),
-    "surface": (False, True, True),
-    "proj": (True, False, True),
-    "full": (True, True, True),
-    "noguard": (True, True, False),
+    "off": {"P", "S"},
+    "surface": {"P"},
+    "proj": {"S"},
+    "full": set(),
+    "noguard": {"G"},
+    "off_all": {"P", "S_all"},
 }
 
 
@@ -30,21 +37,39 @@ def _identity(text: str) -> tuple[str, list[int]]:
 
 
 @contextmanager
+def _surface_disabled():
+    with (
+        patch.object(fp_detector, "_add_folded_digit_hits", lambda text, candidates: None),
+        patch.object(surface_norm, "normalize_prose", lambda text: (text, None)),
+    ):
+        yield
+
+
+def _without_surface(detector):
+    @wraps(detector)
+    def run(*args, **kwargs):
+        with _surface_disabled():
+            return detector(*args, **kwargs)
+
+    return run
+
+
+@contextmanager
 def arm(name: str):
-    projected, surface, guard = ARMS[name]
+    off = ARMS[name]
     with ExitStack() as stack:
-        if not projected:
+        if "P" in off:
             stack.enter_context(patch.object(aggregate, "recover_structured", lambda text: []))
-        if not surface:
-            # fp_detector and tb_detector import these inside functions, so the
-            # module attribute is what they see; output_validator binds its own name.
-            stack.enter_context(patch.object(surface_norm, "normalize_surface", _identity))
-            stack.enter_context(
-                patch.object(surface_norm, "normalize_prose", lambda text: (text, None))
-            )
+        if "S" in off:
+            # detect_all reaches the detectors through these two names only.
+            for detector in ("detect_fp", "detect_tb"):
+                wrapped = _without_surface(getattr(aggregate, detector))
+                stack.enter_context(patch.object(aggregate, detector, wrapped))
+        if "S_all" in off:
+            stack.enter_context(_surface_disabled())
             stack.enter_context(patch.object(output_validator, "normalize_surface", _identity))
-        if not guard:
-            # Drops only the guard-unit rule of admit_recovery (required=()).
+        if "G" in off:
+            # admit_recovery then runs with required=(): its other rules stay.
             stack.enter_context(patch.object(aggregate, "original_guard_entities", lambda text: []))
         yield
 
