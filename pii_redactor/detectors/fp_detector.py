@@ -446,18 +446,18 @@ _THAI_MONTHS = (
 # day + month + year requirement stays; abbreviations must carry their dot.
 _THAI_MONTHS_CLIPPED = "มกรา|กุมภา|มีนา|เมษา|พฤษภา|มิถุนา|กรกฎา|สิงหา|กันยา|ตุลา|พฤศจิกา|ธันวา"
 _THAI_MONTHS_ABBR = r"ม\.ค\.?|ก\.พ\.?|มี\.ค\.?|เม\.ย\.?|พ\.ค\.?|มิ\.ย\.?|ก\.ค\.?|ส\.ค\.?|ก\.ย\.?|ต\.ค\.?|พ\.ย\.?|ธ\.ค\.?"
-_EN_MONTHS = (
+_EN_MONTH_WORDS = (
     r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?"
     r"|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?(?![A-Za-z])"
 )
 # English writes the month first as well ("March 12, 1996", "Jan 5 1997").
 _RE_DATE_EN_MONTH_FIRST = re.compile(
     # The lookahead fails fast on the many positions no month can start at.
-    rf"(?=[JFMASONDjfmasond])(?<![A-Za-z])((?i:{_EN_MONTHS}) ?(\d{{1,2}}),? ?\d{{4}})(?!\d)"
+    rf"(?=[JFMASONDjfmasond])(?<![A-Za-z])((?i:{_EN_MONTH_WORDS}) ?(\d{{1,2}}),? ?\d{{4}})(?!\d)"
 )
 _RE_DATE_THAI_MONTH = re.compile(
     rf"(?<!\d)(?<!\d\.)(\d{{1,2}} ?(?:เดือน ?)?(?:{_THAI_MONTHS}|{_THAI_MONTHS_CLIPPED}|{_THAI_MONTHS_ABBR}"
-    rf"|(?i:{_EN_MONTHS}))"
+    rf"|(?i:{_EN_MONTH_WORDS}))"
     rf",? ?(?:(?:พ\.?ศ\.?|ค\.?ศ\.?|B\.?E\.?) ?)?(?:\d{{4}}|\d{{2}}))(?!\d)"
 )
 # Short Thai months ("12 ส.ค. 2533"). The CRF finds most of them, but not
@@ -487,6 +487,16 @@ _RE_DATE_EN_MONTH = re.compile(
 )
 _DATE_DAY_RE = re.compile(r"\d{1,2}(?=\D)")
 _DATE_YEAR_RE = re.compile(r"\d+\Z")
+
+
+def _date_year_ok(raw: str, born: bool) -> bool:
+    """A two-digit year needs a birth cue; a four-digit one must be a real year."""
+    year = _DATE_YEAR_RE.search(raw).group()
+    if len(year) == 2:
+        return born
+    return 1900 <= int(year) <= 2600
+
+
 # The trailing (?!\d) is load-bearing (DET-2): without it, this pattern bit the
 # first 1-4 digits of a LONGER number after a Thai-consonant abbreviation
 # (e.g. "ปชช 1101...", "กทม 0812..."), and _deduplicate's earlier-start-wins
@@ -1481,18 +1491,23 @@ def detect_fp(text: str) -> list[Entity]:
             except ValueError:
                 pass
 
-    # 7b. Thai-month dates, same เกิด-cue routing as the numeric shapes.
+    # 7b. Thai-month dates, same เกิด-cue routing as the numeric shapes. The
+    # year rule of step 7c applies here too ("7 ก.ย. 68 ครั้ง" is a count).
     for m in _RE_DATE_THAI_MONTH.finditer(text):
         day = int(re.match(r"\d+", m.group(1)).group())
         if not 1 <= day <= 31:
             continue
-        dtype = "DATE_OF_BIRTH" if _cue_before(_BIRTH_CUE_RE, text, m.start(1)) else "DATE"
-        candidates.append(_make_entity(dtype, m, text, score=1.0))
+        born = _cue_before(_BIRTH_CUE_RE, text, m.start(1))
+        if not _date_year_ok(m.group(1), born):
+            continue
+        candidates.append(_make_entity("DATE_OF_BIRTH" if born else "DATE", m, text, score=1.0))
     for m in _RE_DATE_EN_MONTH_FIRST.finditer(text):
         if not 1 <= int(m.group(2)) <= 31:
             continue
-        dtype = "DATE_OF_BIRTH" if _cue_before(_BIRTH_CUE_RE, text, m.start(1)) else "DATE"
-        candidates.append(_make_entity(dtype, m, text, score=1.0))
+        born = _cue_before(_BIRTH_CUE_RE, text, m.start(1))
+        if not _date_year_ok(m.group(1), born):
+            continue
+        candidates.append(_make_entity("DATE_OF_BIRTH" if born else "DATE", m, text, score=1.0))
 
     # 7c. Short Thai months and English month names, same cue routing. The
     # year must look like a year in either era, so "12 March 5000 units" and
@@ -1505,10 +1520,7 @@ def detect_fp(text: str) -> list[Entity]:
             if day is None or not 1 <= int(day.group()) <= 31:
                 continue
             born = _cue_before(_BIRTH_CUE_RE, text, m.start(1))
-            if len(year) == 2:
-                if not born:
-                    continue
-            elif not 1900 <= int(year) <= 2600:
+            if not _date_year_ok(year, born):
                 continue
             candidates.append(_make_entity("DATE_OF_BIRTH" if born else "DATE", m, text))
 
@@ -1924,6 +1936,17 @@ def _add_folded_digit_hits(text: str, candidates: list[Entity]) -> None:
     def add(entity_type: str, start: int, end: int) -> None:
         origin = map_span(origins, start, end)
         if origin[1] - origin[0] < 2:
+            return
+        # A value the plain scan already found that ends at a dropped space
+        # shows the space separates two values ("0812345678 065-3-76137-1"),
+        # so joining across it would invent a number.
+        dropped = set(range(origin[0], origin[1])).difference(origins[start:end])
+        if any(
+            candidate.span[0] < origin[1]
+            and origin[0] < candidate.span[1]
+            and (candidate.span[1] in dropped or candidate.span[0] - 1 in dropped)
+            for candidate in candidates
+        ):
             return
         # A checksum hit covers the whole number. Drop a shorter fragment that
         # sits inside it, such as a bank pattern on part of an OCR'd id.

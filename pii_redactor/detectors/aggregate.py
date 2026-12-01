@@ -104,7 +104,8 @@ _STRICT_GAP_RE = re.compile(r"[ , ]{0,3}")
 # short, single-line, and must contain an address label or structure word;
 # digit runs are capped at 3 so a moo/floor number may sit in the gap but a
 # phone or id cannot. The cap was raised 18 -> 25 (2026-08-04) for building
-# names between fragments (" คอนโดริเวอร์ไซด์ ชั้น " is 23); every other gap
+# names between fragments (" คอนโดริเวอร์ไซด์ ชั้น " is 23), then to 40 in
+# the YRSS v2 address work (#26); every other gap
 # rule — glue word required, no digit run > 3, no newline, no
 # ownership/introducer veto — still stands, so the two-party split cases the
 # 18 was chosen against remain unmergeable (re-measured on gold + negative).

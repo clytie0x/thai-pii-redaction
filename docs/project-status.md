@@ -1,6 +1,6 @@
 # Project status
 
-Updated: 2026-11-03
+Updated: 2026-12-01
 
 The owner approved stricter restore and streaming behavior before branch
 consolidation. The [restoration decision](decisions/2026-11-03-machine-context-restoration.md)
@@ -363,9 +363,23 @@ the phone, card, bank, student-ID and birth-date formats and read roster
 tables. Held-out `blind-v3` (247 synthetic documents, 40 of them local
 administration rosters) measured it at entity F2 0.879 (95% CI 0.864-0.892)
 against 0.739 (0.719-0.759) for the pre-campaign detector, with the full-leak
-rate down from 0.142 to 0.030 of 1,379 entities. Gold v4 is unchanged at F2
-0.947. The five new types from `packages/amphrang` and the Section 26 flags
-were kept out of this freeze by owner decision.
+rate down from 0.142 to 0.030 of 1,379 entities. Gold v4 stayed at F2 0.947 on
+that branch. The five new types from `packages/amphrang` and the Section 26
+flags were kept out of this freeze by owner decision.
+
+The campaign was not merged when it ended. It reached `main` on 2026-12-01 as
+the 24 campaign commits replayed onto `591486b`, with overlapping rules
+combined (Thai-digit and dash folding, bank cues, birth cues, the address
+bridge). Two clashes found by tests were fixed in the same change: dates now
+pass the year check in every month shape, and the obscured-digit pass no longer
+joins two values the plain scan already found on either side of a space.
+Measured on the merged tree against `main`, paired document bootstrap, 1,000
+resamples: gold v4 F2 0.959 to 0.959 (shared-11 -0.0003, CI -0.0010 to 0.0000,
+one more PASSPORT false positive); the `aiguard-val-v1` validation set
+(120 synthetic documents, aggregate-only) F2 0.742 to 0.879 (+0.137, CI +0.113
+to +0.163) and full leaks 89 to 14 of 664. `aiguard-val-v1` was read during the
+campaign, so it is not held out; `blind-v3` above is the held-out number for the
+campaign detector, and no held-out set has measured the merged tree.
 
 Earlier detector campaign evidence (2026-08-04): commit `fcd3b0d` closed the
 enumerated bug/mechanism inventory and added adversarial recall regressions.
