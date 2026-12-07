@@ -194,7 +194,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13' && matrix.profile == 'core'
         run: |
           PYTHAINLP_OFFLINE=1 "$SDK_PYTHON" -m benchmark.perf --profile ci --json "$RUNNER_TEMP/sdk-perf-ci.json"
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13' && matrix.profile == 'server'
         with:
           node-version: "24"
