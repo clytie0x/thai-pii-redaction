@@ -1,5 +1,17 @@
 # Roadmap
 
+## Production milestone sequence
+
+The [production milestone plan](docs/implementation/aiguard-production-milestones.md)
+expands the accepted single-organization enterprise design into M0-M12, with
+dependencies, task-level verification, client-specific acceptance and operational
+release gates. It reuses the paused `feat/pdpa-enterprise` authority/registry
+checkpoint rather than rebuilding it. The existing Stage 1 plan remains its
+detailed task plan; the milestone document is not runtime acceptance or permission
+to resume paused implementation, deploy or publish. Begin execution with M0 to
+reconcile the older release/platform statements below against current source and
+the implementation checkpoint.
+
 AI Guard is an open-source (Apache-2.0) Thai PII detection, anonymization, and
 redaction toolkit. It has one product core and two delivery contexts:
 

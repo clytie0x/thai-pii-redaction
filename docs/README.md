@@ -40,6 +40,10 @@ status page and does not silently override a newer current-state document.
   `v2.5.0` product line while any separate AI for Thai service version remains
   provisional.
 - [Roadmap](../ROADMAP.md) - ordered delivery gates.
+- [Production milestone plan](implementation/aiguard-production-milestones.md) -
+  M0-M12 tasks, dependencies and verification from the preserved enterprise
+  checkpoint through per-client acceptance, organizational pilot and production
+  operations; extends the accepted design and existing Stage 1 task plan.
 - [Install from source](install-from-source.md) - local developer/runtime setup.
 
 ## Product and distribution
